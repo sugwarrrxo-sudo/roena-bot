@@ -27,5 +27,13 @@
       "name": "Эна"
     }
   ],
-  "invited_users": []
+  "invited_users": [],
+  "members": [
+    {
+      "id": 467006886,
+      "username": "enatats",
+      "name": "enatats"
+    }
+  ],
+  "invites": []
 }
