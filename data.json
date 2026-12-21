@@ -68,7 +68,7 @@
       "board_id": "ng",
       "text": "Мясная тарелка",
       "description": "",
-      "done": true,
+      "done": false,
       "subtasks": [],
       "author_id": 467006886
     },
