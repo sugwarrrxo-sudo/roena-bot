@@ -9,15 +9,17 @@ if (tg) {
 const tgUser = tg?.initDataUnsafe?.user || { id: 0, username: "", first_name: "Гость" };
 const myId = Number(tgUser.id || 0);
 const params = new URLSearchParams(window.location.search);
-const startParam = params.get("tgWebAppStartParam") || tg?.initDataUnsafe?.start_param || "home";
+const rawStart = params.get("tgWebAppStartParam") || tg?.initDataUnsafe?.start_param || "home";
+const inviteCode = rawStart.startsWith("inv_") ? rawStart.slice(4) : "";
 
-let screen = startParam === "wishlist" ? "wishlist" : (startParam === "notes" ? "notes" : "home");
+let screen = rawStart === "wishlist" ? "wishlist" : (rawStart === "notes" ? "notes" : "home");
 let state = {
   notes: [],
   boards: [{ id: "general", name: "Общее" }],
   folders: [],
   wishlist: [],
-  people: []
+  people: [],
+  latest_invite_url: ""
 };
 let activeBoardId = "general";
 let expandedNotes = {};
@@ -25,6 +27,7 @@ let activeOwnerId = myId || "mine";
 let activeFolderId = "all";
 let hideClaimed = false;
 let lastSyncError = "";
+let copiedInvite = false;
 
 function esc(v) {
   return String(v || "").replace(/[&<>"']/g, (c) => ({
@@ -42,11 +45,13 @@ function closePhotoModal() {
 }
 
 function authHeaders() {
-  return {
+  const h = {
     "Content-Type": "application/json",
     "X-User-Id": String(myId),
     "X-Username": String(tgUser.username || "")
   };
+  if (inviteCode) h["X-Invite-Code"] = inviteCode;
+  return h;
 }
 
 function normalizeState(data) {
@@ -59,7 +64,8 @@ function normalizeState(data) {
     boards: (data.boards && data.boards.length) ? data.boards : [{ id: "general", name: "Общее" }],
     folders: data.folders || [],
     wishlist: data.wishlist || [],
-    people
+    people,
+    latest_invite_url: data.latest_invite_url || ""
   };
 }
 
@@ -142,6 +148,22 @@ function invitePerson() {
   if (!target) return;
   input.value = "";
   sendAction("invite_user", { target });
+}
+
+async function copyInviteLink() {
+  const link = state.latest_invite_url || "";
+  if (!link) return;
+  try {
+    await navigator.clipboard.writeText(link);
+    copiedInvite = true;
+    render();
+    setTimeout(() => {
+      copiedInvite = false;
+      render();
+    }, 1800);
+  } catch (_) {
+    if (tg?.showAlert) tg.showAlert(link);
+  }
 }
 
 function errorBannerHtml() {
@@ -320,9 +342,16 @@ function render() {
         <button class="btn" onclick="addWish()">Добавить в мой вишлист</button>
       </div>
 
-      <div class="card" style="display:flex;gap:8px;">
-        <input id="inviteTarget" placeholder="Пригласить по @username или ID..." style="margin:0;" onkeydown="if(event.key==='Enter')invitePerson()" />
-        <button class="btn secondary" style="width:auto;padding:0 14px;" onclick="invitePerson()">Пригласить</button>
+      <div class="card" style="display:flex;flex-direction:column;gap:8px;">
+        <div style="display:flex;gap:8px;">
+          <input id="inviteTarget" placeholder="Или добавить по @username / ID..." style="margin:0;" onkeydown="if(event.key==='Enter')invitePerson()" />
+          <button class="btn secondary" style="width:auto;padding:0 14px;" onclick="invitePerson()">Добавить</button>
+        </div>
+        <button class="btn secondary" onclick="sendAction('create_invite', {})">Создать ссылку-приглашение</button>
+        ${state.latest_invite_url ? `
+          <div class="wish-desc" style="word-break:break-all;">${esc(state.latest_invite_url)}</div>
+          <button class="pill-btn" onclick="copyInviteLink()">${copiedInvite ? "Скопировано ✓" : "Скопировать ссылку"}</button>
+        ` : ""}
       </div>
     ` : `
       <div class="card">
