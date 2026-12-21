@@ -1,6 +1,15 @@
 {
   "notes": [
     {
+      "id": "29677df489",
+      "board_id": "general",
+      "text": "салатики",
+      "description": "",
+      "done": false,
+      "subtasks": [],
+      "author_id": 467006886
+    },
+    {
       "id": "e81aaa058a",
       "board_id": "general",
       "text": "салат",
