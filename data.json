@@ -19,22 +19,7 @@
       "owner_id": 0
     }
   ],
-  "wishlist": [
-    {
-      "id": "dbfe7e6245",
-      "folder_id": "general",
-      "title": "тест",
-      "price": "1р",
-      "url": "=",
-      "image_url": "=",
-      "description": "=",
-      "owner_id": 379008881,
-      "claimed_by": null,
-      "likes_by": [
-        467006886
-      ]
-    }
-  ],
+  "wishlist": [],
   "allowed_users": [
     {
       "id": 467006886,
