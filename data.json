@@ -1,5 +1,43 @@
 {
-  "notes": [],
+  "notes": [
+    {
+      "id": "note_sample_1",
+      "board_id": "ng",
+      "text": "Купить подарки и гирлянды",
+      "description": "Посмотреть скидки в конце недели",
+      "done": false,
+      "subtasks": [
+        {
+          "id": "sub_1",
+          "text": "Тёплый плед",
+          "done": false
+        },
+        {
+          "id": "sub_2",
+          "text": "Упаковочная бумага",
+          "done": true
+        }
+      ],
+      "author_id": 0
+    }
+  ],
+  "boards": [
+    {
+      "id": "general",
+      "name": "Общее",
+      "owner_id": 0
+    },
+    {
+      "id": "ng",
+      "name": "НГ",
+      "owner_id": 0
+    },
+    {
+      "id": "dr",
+      "name": "ДР",
+      "owner_id": 0
+    }
+  ],
   "folders": [
     {
       "id": "general",
