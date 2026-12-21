@@ -1,5 +1,5 @@
 // Замени на URL твоего сервиса на Render
-const API_BASE = "https://ТВОЙ-СЕРВИС.onrender.com";
+const API_BASE = "https://roena-app.onrender.com";
 
 const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
 if (tg) {
