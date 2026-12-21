@@ -1,6 +1,15 @@
 {
   "notes": [
     {
+      "id": "aba4caffd2",
+      "board_id": "ng",
+      "text": "Салат с семгой",
+      "description": "",
+      "done": false,
+      "subtasks": [],
+      "author_id": 467006886
+    },
+    {
       "id": "bd286c8fb0",
       "board_id": "ng",
       "text": "Надя",
