@@ -21,6 +21,18 @@
   ],
   "wishlist": [
     {
+      "id": "acffa63d0a",
+      "folder_id": "general",
+      "title": "тест",
+      "price": "1р",
+      "url": "-",
+      "image_url": "-",
+      "description": "-",
+      "owner_id": 467006886,
+      "claimed_by": null,
+      "likes_by": []
+    },
+    {
       "id": "4d2438f371",
       "folder_id": "general",
       "title": "тест",
