@@ -1,6 +1,15 @@
 {
   "notes": [
     {
+      "id": "88530e139c",
+      "board_id": "ng",
+      "text": "Картошка",
+      "description": "",
+      "done": false,
+      "subtasks": [],
+      "author_id": 467006886
+    },
+    {
       "id": "7748d84775",
       "board_id": "ng",
       "text": "Кебабы",
