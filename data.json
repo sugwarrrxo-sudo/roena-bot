@@ -1,6 +1,15 @@
 {
   "notes": [
     {
+      "id": "f0a7425874",
+      "board_id": "ng",
+      "text": "Вадя",
+      "description": "Китайский салат и гобаджоу",
+      "done": false,
+      "subtasks": [],
+      "author_id": 467006886
+    },
+    {
       "id": "7ed27c75df",
       "board_id": "ng",
       "text": "Артур и Наташа",
