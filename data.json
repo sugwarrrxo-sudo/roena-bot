@@ -1,6 +1,15 @@
 {
   "notes": [
     {
+      "id": "112b545245",
+      "board_id": "ng",
+      "text": "Мини круассаны",
+      "description": "",
+      "done": false,
+      "subtasks": [],
+      "author_id": 467006886
+    },
+    {
       "id": "17f6be4143",
       "board_id": "ng",
       "text": "Тарталетки",
