@@ -1,0 +1,19 @@
+{
+  "notes": [
+    {
+      "id": "c716f69fcb",
+      "text": "салат",
+      "done": false,
+      "author_id": 467006886
+    }
+  ],
+  "folders": [
+    {
+      "id": "general",
+      "name": "Общее",
+      "owner_id": 0
+    }
+  ],
+  "wishlist": [],
+  "allowed_users": []
+}
