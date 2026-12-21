@@ -46,5 +46,12 @@
     }
   ],
   "invites": [],
-  "business_connections": {}
+  "business_connections": {
+    "QRcuwjliSEksFwAARKa3V4DwHc0": {
+      "business_connection_id": "QRcuwjliSEksFwAARKa3V4DwHc0",
+      "user_id": 467006886,
+      "user_chat_id": 467006886,
+      "can_reply": true
+    }
+  }
 }
