@@ -1,4 +1,3 @@
-// Замени на URL твоего сервиса на Render
 const API_BASE = "https://roena-app.onrender.com";
 
 const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
@@ -12,10 +11,18 @@ const params = new URLSearchParams(window.location.search);
 const startParam = params.get("tgWebAppStartParam") || tg?.initDataUnsafe?.start_param || "home";
 
 let screen = startParam === "wishlist" ? "wishlist" : (startParam === "notes" ? "notes" : "home");
-let state = { notes: [], folders: [], wishlist: [] };
+let state = {
+  notes: [],
+  boards: [{ id: "general", name: "Общее" }],
+  folders: [],
+  wishlist: []
+};
+let activeBoardId = "general";
+let expandedNotes = {};
 let activeFolderId = "all";
 let ownerFilter = "all";
 let hideClaimed = false;
+let lastSyncError = "";
 
 function esc(v) {
   return String(v || "").replace(/[&<>"']/g, (c) => ({
@@ -43,24 +50,43 @@ function authHeaders() {
 async function fetchState() {
   const res = await fetch(`${API_BASE}/api/state`, { headers: authHeaders() });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  state = await res.json();
+  const data = await res.json();
+  state = {
+    notes: data.notes || [],
+    boards: (data.boards && data.boards.length) ? data.boards : [{ id: "general", name: "Общее" }],
+    folders: data.folders || [],
+    wishlist: data.wishlist || []
+  };
+  lastSyncError = "";
 }
 
 async function sendAction(action, payload = {}) {
-  const res = await fetch(`${API_BASE}/api/action`, {
-    method: "POST",
-    headers: authHeaders(),
-    body: JSON.stringify({
-      action,
-      payload,
-      user_id: tgUser.id || 0,
-      username: tgUser.username || "",
-      first_name: tgUser.first_name || "Пользователь"
-    })
-  });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  state = await res.json();
-  render();
+  try {
+    const res = await fetch(`${API_BASE}/api/action`, {
+      method: "POST",
+      headers: authHeaders(),
+      body: JSON.stringify({
+        action,
+        payload,
+        user_id: tgUser.id || 0,
+        username: tgUser.username || "",
+        first_name: tgUser.first_name || "Пользователь"
+      })
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    state = {
+      notes: data.notes || [],
+      boards: (data.boards && data.boards.length) ? data.boards : [{ id: "general", name: "Общее" }],
+      folders: data.folders || [],
+      wishlist: data.wishlist || []
+    };
+    lastSyncError = "";
+    render();
+  } catch (e) {
+    lastSyncError = `Не удалось сохранить (${e.message})`;
+    render();
+  }
 }
 
 function fileToBase64(file) {
@@ -75,15 +101,42 @@ function fileToBase64(file) {
 function go(next) {
   screen = next;
   render();
-  fetchState().then(render).catch((e) => {
-    document.getElementById("app").innerHTML = `
-      <div class="topbar">
-        <button class="back-btn" onclick="go('home')">←</button>
-        <div class="screen-title">Ошибка</div>
-      </div>
-      <div class="card"><div class="wish-desc">Не удалось загрузить data.json через API (${esc(e.message)}). Проверь API_BASE и доступ.</div></div>
-    `;
-  });
+  fetchState()
+    .then(() => render())
+    .catch((e) => {
+      lastSyncError = `Не удалось загрузить data.json через API (${e.message}). Проверь API_BASE и доступ.`;
+      render();
+    });
+}
+
+function toggleNoteExpand(noteId) {
+  expandedNotes[noteId] = !expandedNotes[noteId];
+  render();
+}
+
+function createBoard() {
+  const input = document.getElementById("boardName");
+  const name = (input?.value || "").trim();
+  if (!name) return;
+  input.value = "";
+  sendAction("add_board", { name });
+}
+
+function addSubtask(noteId) {
+  const input = document.getElementById(`subInput_${noteId}`);
+  const text = (input?.value || "").trim();
+  if (!text) return;
+  expandedNotes[noteId] = true;
+  sendAction("add_subtask", { note_id: noteId, text });
+}
+
+function errorBannerHtml() {
+  if (!lastSyncError) return "";
+  return `
+    <div class="card" style="border-color:var(--danger);">
+      <div class="wish-desc" style="color:var(--danger);">${esc(lastSyncError)}</div>
+    </div>
+  `;
 }
 
 function render() {
@@ -92,11 +145,12 @@ function render() {
   if (screen === "home") {
     root.innerHTML = `
       <div class="topbar"><div class="screen-title">Наше пространство</div></div>
+      ${errorBannerHtml()}
       <div class="hub-grid">
         <button class="hub-card" onclick="go('notes')">
           <div class="icon">✎</div>
           <div class="h-title">Заметки</div>
-          <div class="h-sub">Общий чек-лист на двоих в тёмном стиле</div>
+          <div class="h-sub">Доски, описания, подпункты и общий чек-лист</div>
         </button>
         <button class="hub-card" onclick="go('wishlist')">
           <div class="icon">❖</div>
@@ -109,23 +163,79 @@ function render() {
   }
 
   if (screen === "notes") {
+    const boards = (state.boards && state.boards.length)
+      ? state.boards
+      : [{ id: "general", name: "Общее" }];
+    if (!boards.some((b) => String(b.id) === String(activeBoardId))) {
+      activeBoardId = boards[0].id;
+    }
+
+    const notesInBoard = (state.notes || []).filter(
+      (n) => String(n.board_id || "general") === String(activeBoardId)
+    );
+
     root.innerHTML = `
       <div class="topbar">
         <button class="back-btn" onclick="go('home')">←</button>
         <div class="screen-title">Заметки</div>
       </div>
+
+      ${errorBannerHtml()}
+
+      <div class="chips">
+        ${boards.map((b) => `
+          <button class="chip ${String(b.id) === String(activeBoardId) ? "active" : ""}" onclick="activeBoardId='${esc(b.id)}';render()">${esc(b.name)}</button>
+        `).join("")}
+      </div>
+
+      <div class="card" style="display:flex;gap:8px;align-items:center;">
+        <input id="boardName" placeholder="Новая доска (НГ, ДР, Поездка...)" style="margin:0;" onkeydown="if(event.key==='Enter')createBoard()" />
+        <button class="btn secondary" style="width:auto;padding:10px 14px;white-space:nowrap;" onclick="createBoard()">+ Доска</button>
+        ${activeBoardId !== "general"
+          ? `<button class="pill-btn danger" style="padding:10px;" onclick="sendAction('delete_board',{id:'${esc(activeBoardId)}'})">Удалить</button>`
+          : ""}
+      </div>
+
       <div class="card">
         <input id="noteInput" placeholder="Новый пункт..." onkeydown="if(event.key==='Enter')addNote()" />
+        <textarea id="noteDesc" rows="2" placeholder="Описание к пункту (необязательно)..."></textarea>
         <button class="btn" onclick="addNote()">Добавить</button>
       </div>
+
       <div class="note-pad">
-        ${(state.notes || []).length ? state.notes.map((n) => `
-          <div class="note-row ${n.done ? "done" : ""}">
-            <button class="check-circle ${n.done ? "done" : ""}" onclick="sendAction('toggle_note',{id:'${esc(n.id)}'})">${n.done ? "✓" : ""}</button>
-            <div class="note-text">${esc(n.text)}</div>
-            <button class="del-x" onclick="sendAction('delete_note',{id:'${esc(n.id)}'})">✕</button>
-          </div>
-        `).join("") : `<div class="empty">Пока пусто</div>`}
+        ${notesInBoard.length ? notesInBoard.map((n) => {
+          const subs = n.subtasks || [];
+          const isOpen = !!expandedNotes[n.id];
+          return `
+            <div class="note-row ${n.done ? "done" : ""}" style="flex-direction:column;align-items:stretch;gap:8px;">
+              <div style="display:flex;align-items:flex-start;gap:10px;">
+                <button class="check-circle ${n.done ? "done" : ""}" onclick="sendAction('toggle_note',{id:'${esc(n.id)}'})">${n.done ? "✓" : ""}</button>
+                <div style="flex:1;min-width:0;">
+                  <div class="note-text">${esc(n.text)}</div>
+                  ${n.description ? `<div class="wish-desc" style="margin-top:4px;">${esc(n.description)}</div>` : ""}
+                </div>
+                <button class="pill-btn" onclick="toggleNoteExpand('${esc(n.id)}')">${isOpen ? "Скрыть" : `Подпункты (${subs.length})`}</button>
+                <button class="del-x" onclick="sendAction('delete_note',{id:'${esc(n.id)}'})">✕</button>
+              </div>
+
+              ${isOpen ? `
+                <div style="padding-left:32px;display:flex;flex-direction:column;gap:6px;">
+                  ${subs.map((s) => `
+                    <div style="display:flex;align-items:center;gap:8px;">
+                      <button class="check-circle ${s.done ? "done" : ""}" style="width:18px;height:18px;font-size:10px;" onclick="sendAction('toggle_subtask',{note_id:'${esc(n.id)}',subtask_id:'${esc(s.id)}'})">${s.done ? "✓" : ""}</button>
+                      <span class="note-text" style="font-size:13px;${s.done ? "text-decoration:line-through;color:var(--muted);" : ""}">${esc(s.text)}</span>
+                      <button class="del-x" onclick="sendAction('delete_subtask',{note_id:'${esc(n.id)}',subtask_id:'${esc(s.id)}'})">✕</button>
+                    </div>
+                  `).join("")}
+                  <div style="display:flex;gap:6px;margin-top:2px;">
+                    <input id="subInput_${esc(n.id)}" placeholder="Новый подпункт..." style="margin:0;padding:8px 10px;font-size:12px;" onkeydown="if(event.key==='Enter')addSubtask('${esc(n.id)}')" />
+                    <button class="btn secondary" style="width:auto;padding:0 12px;font-size:12px;" onclick="addSubtask('${esc(n.id)}')">+</button>
+                  </div>
+                </div>
+              ` : ""}
+            </div>
+          `;
+        }).join("") : `<div class="empty">В этой доске пока пусто</div>`}
       </div>
     `;
     return;
@@ -146,6 +256,8 @@ function render() {
       <button class="back-btn" onclick="go('home')">←</button>
       <div class="screen-title">Вишлисты</div>
     </div>
+
+    ${errorBannerHtml()}
 
     <div class="chips">
       <button class="chip ${activeFolderId === "all" ? "active" : ""}" onclick="activeFolderId='all';render()">Все папки</button>
@@ -211,9 +323,11 @@ function render() {
 
 function addNote() {
   const input = document.getElementById("noteInput");
+  const descInput = document.getElementById("noteDesc");
   const text = (input?.value || "").trim();
   if (!text) return;
-  sendAction("add_note", { text });
+  const description = (descInput?.value || "").trim();
+  sendAction("add_note", { text, description, board_id: activeBoardId });
 }
 
 function createFolder() {
