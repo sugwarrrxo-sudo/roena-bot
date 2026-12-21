@@ -1,6 +1,15 @@
 {
   "notes": [
     {
+      "id": "e1dbd8556c",
+      "board_id": "ng",
+      "text": "Ребрышки 3 пачки",
+      "description": "",
+      "done": false,
+      "subtasks": [],
+      "author_id": 467006886
+    },
+    {
       "id": "177f16b0f1",
       "board_id": "ng",
       "text": "Сырная тарелка",
