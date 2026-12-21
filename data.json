@@ -32,7 +32,7 @@
       "board_id": "ng",
       "text": "Картошка",
       "description": "",
-      "done": true,
+      "done": false,
       "subtasks": [],
       "author_id": 467006886
     },
