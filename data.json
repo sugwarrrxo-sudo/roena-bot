@@ -1,15 +1,6 @@
 {
   "notes": [
     {
-      "id": "b711f504e1",
-      "board_id": "ng",
-      "text": "Жидкое",
-      "description": "Вода 2 по 6 бут\nКола 4 бут \nСок 6 упак\nФанта 2\nСпрайт 2",
-      "done": false,
-      "subtasks": [],
-      "author_id": 379008881
-    },
-    {
       "id": "3d85d1f35f",
       "board_id": "general",
       "text": "салат",
