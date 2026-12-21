@@ -1,6 +1,15 @@
 {
   "notes": [
     {
+      "id": "aa58b87486",
+      "board_id": "ng",
+      "text": "Мясная тарелка",
+      "description": "",
+      "done": false,
+      "subtasks": [],
+      "author_id": 467006886
+    },
+    {
       "id": "112b545245",
       "board_id": "ng",
       "text": "Мини круассаны",
