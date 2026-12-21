@@ -59,7 +59,7 @@
       "board_id": "ng",
       "text": "Сырная тарелка",
       "description": "",
-      "done": false,
+      "done": true,
       "subtasks": [],
       "author_id": 467006886
     },
