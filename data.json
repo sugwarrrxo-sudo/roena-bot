@@ -1,15 +1,5 @@
 {
-  "notes": [
-    {
-      "id": "e81aaa058a",
-      "board_id": "general",
-      "text": "салат",
-      "description": "",
-      "done": false,
-      "subtasks": [],
-      "author_id": 467006886
-    }
-  ],
+  "notes": [],
   "boards": [
     {
       "id": "general",
