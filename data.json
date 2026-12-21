@@ -20,5 +20,12 @@
     }
   ],
   "wishlist": [],
-  "allowed_users": []
+  "allowed_users": [
+    {
+      "id": 467006886,
+      "username": "enatats",
+      "name": "enatats"
+    }
+  ],
+  "invited_users": []
 }
