@@ -7,6 +7,7 @@ if (tg) {
 }
 
 const tgUser = tg?.initDataUnsafe?.user || { id: 0, username: "", first_name: "Гость" };
+const myId = Number(tgUser.id || 0);
 const params = new URLSearchParams(window.location.search);
 const startParam = params.get("tgWebAppStartParam") || tg?.initDataUnsafe?.start_param || "home";
 
@@ -15,12 +16,13 @@ let state = {
   notes: [],
   boards: [{ id: "general", name: "Общее" }],
   folders: [],
-  wishlist: []
+  wishlist: [],
+  people: []
 };
 let activeBoardId = "general";
 let expandedNotes = {};
+let activeOwnerId = myId || "mine";
 let activeFolderId = "all";
-let ownerFilter = "all";
 let hideClaimed = false;
 let lastSyncError = "";
 
@@ -42,21 +44,30 @@ function closePhotoModal() {
 function authHeaders() {
   return {
     "Content-Type": "application/json",
-    "X-User-Id": String(tgUser.id || 0),
+    "X-User-Id": String(myId),
     "X-Username": String(tgUser.username || "")
+  };
+}
+
+function normalizeState(data) {
+  const people = Array.isArray(data.people) ? data.people : [];
+  if (myId && !people.some((p) => Number(p.id) === myId)) {
+    people.unshift({ id: myId, name: tgUser.first_name || "Мой вишлист", is_me: true });
+  }
+  return {
+    notes: data.notes || [],
+    boards: (data.boards && data.boards.length) ? data.boards : [{ id: "general", name: "Общее" }],
+    folders: data.folders || [],
+    wishlist: data.wishlist || [],
+    people
   };
 }
 
 async function fetchState() {
   const res = await fetch(`${API_BASE}/api/state`, { headers: authHeaders() });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  const data = await res.json();
-  state = {
-    notes: data.notes || [],
-    boards: (data.boards && data.boards.length) ? data.boards : [{ id: "general", name: "Общее" }],
-    folders: data.folders || [],
-    wishlist: data.wishlist || []
-  };
+  state = normalizeState(await res.json());
+  if (activeOwnerId === "mine" && myId) activeOwnerId = myId;
   lastSyncError = "";
 }
 
@@ -68,19 +79,14 @@ async function sendAction(action, payload = {}) {
       body: JSON.stringify({
         action,
         payload,
-        user_id: tgUser.id || 0,
+        user_id: myId,
         username: tgUser.username || "",
         first_name: tgUser.first_name || "Пользователь"
       })
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const data = await res.json();
-    state = {
-      notes: data.notes || [],
-      boards: (data.boards && data.boards.length) ? data.boards : [{ id: "general", name: "Общее" }],
-      folders: data.folders || [],
-      wishlist: data.wishlist || []
-    };
+    state = normalizeState(await res.json());
+    if (activeOwnerId === "mine" && myId) activeOwnerId = myId;
     lastSyncError = "";
     render();
   } catch (e) {
@@ -130,6 +136,14 @@ function addSubtask(noteId) {
   sendAction("add_subtask", { note_id: noteId, text });
 }
 
+function invitePerson() {
+  const input = document.getElementById("inviteTarget");
+  const target = (input?.value || "").trim();
+  if (!target) return;
+  input.value = "";
+  sendAction("invite_user", { target });
+}
+
 function errorBannerHtml() {
   if (!lastSyncError) return "";
   return `
@@ -155,7 +169,7 @@ function render() {
         <button class="hub-card" onclick="go('wishlist')">
           <div class="icon">❖</div>
           <div class="h-title">Вишлисты</div>
-          <div class="h-sub">Папки, фото, цены и бронь сюрпризом</div>
+          <div class="h-sub">Отдельные списки людей, лайки и бронь сюрпризом</div>
         </button>
       </div>
     `;
@@ -241,15 +255,22 @@ function render() {
     return;
   }
 
+  const people = state.people || [];
+  if (myId && !people.some((p) => Number(p.id) === Number(activeOwnerId))) {
+    activeOwnerId = myId;
+  }
+  const isViewingMine = myId !== 0 && Number(activeOwnerId) === myId;
+
   const folders = state.folders || [];
-  const wishes = (state.wishlist || []).filter((w) => {
-    const isMine = Number(w.owner_id) === Number(tgUser.id);
-    if (activeFolderId !== "all" && String(w.folder_id || "general") !== String(activeFolderId)) return false;
-    if (ownerFilter === "mine" && !isMine) return false;
-    if (ownerFilter === "partner" && isMine) return false;
-    if (!isMine && hideClaimed && w.is_claimed && !w.claimed_by_me) return false;
-    return true;
-  });
+  const wishes = (state.wishlist || [])
+    .filter((w) => {
+      const ownerId = Number(w.owner_id);
+      if (myId && ownerId !== Number(activeOwnerId)) return false;
+      if (activeFolderId !== "all" && String(w.folder_id || "general") !== String(activeFolderId)) return false;
+      if (ownerId !== myId && hideClaimed && w.is_claimed && !w.claimed_by_me) return false;
+      return true;
+    })
+    .sort((a, b) => Number(!!b.liked_by_me) - Number(!!a.liked_by_me));
 
   root.innerHTML = `
     <div class="topbar">
@@ -260,42 +281,57 @@ function render() {
     ${errorBannerHtml()}
 
     <div class="chips">
+      ${people.map((p) => `
+        <button class="chip ${Number(p.id) === Number(activeOwnerId) ? "active" : ""}" onclick="activeOwnerId=${Number(p.id)};activeFolderId='all';render()">
+          ${p.is_me ? "Мой вишлист" : esc(p.name)}
+        </button>
+      `).join("")}
+    </div>
+
+    <div class="chips">
       <button class="chip ${activeFolderId === "all" ? "active" : ""}" onclick="activeFolderId='all';render()">Все папки</button>
       ${folders.map((f) => `
         <button class="chip ${String(activeFolderId) === String(f.id) ? "active" : ""}" onclick="activeFolderId='${esc(f.id)}';render()">${esc(f.name)}</button>
       `).join("")}
+      ${!isViewingMine ? `
+        <button class="chip ${hideClaimed ? "active" : ""}" onclick="hideClaimed=!hideClaimed;render()">Скрыть занятые</button>
+      ` : ""}
     </div>
 
-    <div class="card" style="display:flex;gap:8px;">
-      <input id="folderName" placeholder="Новая папка (НГ, ДР, Бижутерия...)" style="margin:0;" />
-      <button class="btn secondary" style="width:auto;padding:0 14px;" onclick="createFolder()">+ Папка</button>
-    </div>
-
-    <div class="chips">
-      <button class="chip ${ownerFilter === "all" ? "active" : ""}" onclick="ownerFilter='all';render()">Все</button>
-      <button class="chip ${ownerFilter === "mine" ? "active" : ""}" onclick="ownerFilter='mine';render()">Мои</button>
-      <button class="chip ${ownerFilter === "partner" ? "active" : ""}" onclick="ownerFilter='partner';render()">Партнёра</button>
-      <button class="chip ${hideClaimed ? "active" : ""}" onclick="hideClaimed=!hideClaimed;render()">Скрыть занятые</button>
-    </div>
-
-    <div class="card">
-      <input id="wTitle" placeholder="Название подарка *" />
-      <div class="row2">
-        <input id="wPrice" placeholder="Цена (например, 3 500 ₽)" />
-        <select id="wFolder">
-          <option value="general">Общее</option>
-          ${folders.map((f) => `<option value="${esc(f.id)}">${esc(f.name)}</option>`).join("")}
-        </select>
+    ${isViewingMine ? `
+      <div class="card" style="display:flex;gap:8px;">
+        <input id="folderName" placeholder="Новая папка (НГ, ДР, Бижутерия...)" style="margin:0;" />
+        <button class="btn secondary" style="width:auto;padding:0 14px;" onclick="createFolder()">+ Папка</button>
       </div>
-      <input id="wUrl" placeholder="Ссылка на товар" />
-      <input id="wImgUrl" placeholder="Ссылка на картинку (или выбери файл ниже)" />
-      <input id="wImgFile" type="file" accept="image/*" />
-      <textarea id="wDesc" rows="2" placeholder="Краткое описание..."></textarea>
-      <button class="btn" onclick="addWish()">Добавить в мой вишлист</button>
-    </div>
+
+      <div class="card">
+        <input id="wTitle" placeholder="Название подарка *" />
+        <div class="row2">
+          <input id="wPrice" placeholder="Цена (например, 3 500 ₽)" />
+          <select id="wFolder">
+            <option value="general">Общее</option>
+            ${folders.map((f) => `<option value="${esc(f.id)}">${esc(f.name)}</option>`).join("")}
+          </select>
+        </div>
+        <input id="wUrl" placeholder="Ссылка на товар" />
+        <input id="wImgUrl" placeholder="Ссылка на картинку (или выбери файл ниже)" />
+        <input id="wImgFile" type="file" accept="image/*" />
+        <textarea id="wDesc" rows="2" placeholder="Краткое описание..."></textarea>
+        <button class="btn" onclick="addWish()">Добавить в мой вишлист</button>
+      </div>
+
+      <div class="card" style="display:flex;gap:8px;">
+        <input id="inviteTarget" placeholder="Пригласить по @username или ID..." style="margin:0;" onkeydown="if(event.key==='Enter')invitePerson()" />
+        <button class="btn secondary" style="width:auto;padding:0 14px;" onclick="invitePerson()">Пригласить</button>
+      </div>
+    ` : `
+      <div class="card">
+        <div class="wish-desc">Просмотр чужого вишлиста. Добавлять подарки сюда нельзя — можно только лайкнуть или забронировать сюрпризом.</div>
+      </div>
+    `}
 
     ${wishes.length ? wishes.map((w) => {
-      const isMine = Number(w.owner_id) === Number(tgUser.id);
+      const isMine = Number(w.owner_id) === myId && myId !== 0;
       return `
         <div class="wish-card">
           ${w.image_url
@@ -306,6 +342,9 @@ function render() {
             ${w.price ? `<div class="wish-price">${esc(w.price)}</div>` : ""}
             ${w.description ? `<div class="wish-desc">${esc(w.description)}</div>` : ""}
             <div class="wish-actions">
+              <button class="pill-btn ${w.liked_by_me ? "claimed" : ""}" onclick="sendAction('toggle_like',{id:'${esc(w.id)}'})">
+                ${w.liked_by_me ? "♥ Хочу купить" : "♡ Хочу купить"}
+              </button>
               ${w.url ? `<a class="pill-btn" href="${esc(w.url)}" target="_blank" rel="noopener">Открыть ↗</a>` : ""}
               ${!isMine ? `
                 <button class="pill-btn ${w.claimed_by_me ? "claimed" : ""}" onclick="sendAction('toggle_claim',{id:'${esc(w.id)}'})">
