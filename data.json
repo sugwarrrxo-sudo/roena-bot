@@ -41,7 +41,7 @@
       "board_id": "ng",
       "text": "Кебабы",
       "description": "",
-      "done": false,
+      "done": true,
       "subtasks": [],
       "author_id": 467006886
     },
