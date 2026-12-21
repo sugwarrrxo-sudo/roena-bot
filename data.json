@@ -6,7 +6,13 @@
       "text": "Вода",
       "description": "2 связки воды\nсок 6 пачек\nкола 4 бутылки\nспрайт 2\nфанта 2\nмедовуха 5",
       "done": false,
-      "subtasks": [],
+      "subtasks": [
+        {
+          "id": "ee2e4cc9",
+          "text": "2 связки воды",
+          "done": false
+        }
+      ],
       "author_id": 467006886
     },
     {
