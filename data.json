@@ -77,7 +77,7 @@
       "board_id": "ng",
       "text": "Тарталетки",
       "description": "",
-      "done": false,
+      "done": true,
       "subtasks": [],
       "author_id": 467006886
     },
